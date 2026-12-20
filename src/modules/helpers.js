@@ -96,18 +96,16 @@ const hasBeenProcessed = (element) => {
 };
 
 const processNode = (node, callBack) => {
-    // if the node has any images or videos as children, add them to the array
-    const imgs = node?.getElementsByTagName?.("img") ?? [];
-
-    const videos = node?.getElementsByTagName?.("video") ?? [];
+    // if the node has any images or videos as children, process them
+    // (querySelectorAll instead of getElementsByTagName so this also works on ShadowRoots)
+    const media = node?.querySelectorAll?.("img, video") ?? [];
 
     // process each image/video
     // nodes that don't get callback (observed) are:
     // 1. images
     // 1.1. that are too small (but we have to make sure they have loaded first, cause they might be too small because they haven't loaded yet)
 
-    for (let i = 0; i < imgs.length + videos.length; i++) {
-        const node = i < imgs.length ? imgs[i] : videos[i - imgs.length];
+    for (const node of media) {
         if (node.tagName === "VIDEO") {
             callBack(node);
         } else if (node.tagName === "IMG") {
@@ -121,6 +119,29 @@ const processNode = (node, callBack) => {
     if (node.tagName === "IMG" || node.tagName === "VIDEO") {
         callBack(node);
     }
+};
+
+/**
+ * Collects every open shadow root in the subtree of `node` (including `node` itself),
+ * descending into nested shadow roots too.
+ * Sites built with web components (e.g. Reddit's <shreddit-player>) render their
+ * <video> elements inside shadow roots, which MutationObservers and DOM queries on
+ * `document` cannot see into.
+ */
+const collectShadowRoots = (node, roots = []) => {
+    if (!node?.querySelectorAll) return roots;
+
+    if (node.shadowRoot) {
+        roots.push(node.shadowRoot);
+        collectShadowRoots(node.shadowRoot, roots);
+    }
+    for (const el of node.querySelectorAll("*")) {
+        if (el.shadowRoot) {
+            roots.push(el.shadowRoot);
+            collectShadowRoots(el.shadowRoot, roots);
+        }
+    }
+    return roots;
 };
 
 const resetElement = (element) => {
@@ -245,6 +266,7 @@ export {
     calcResize,
     hasBeenProcessed,
     processNode,
+    collectShadowRoots,
     emitEvent,
     listenToEvent,
     now,
