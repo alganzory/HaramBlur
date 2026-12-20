@@ -5,6 +5,34 @@ import { emitEvent, listenToEvent } from "./helpers.js";
 
 const BLURRY_START_MODE_TIMEOUT = 7000; // TODO: make this a setting maybe?
 let hbStyleSheet, blurryStartStyleSheet, _settings;
+let currentCss = "";
+// styles in document.head don't apply inside shadow roots, so each shadow root
+// containing media gets its own copy of the stylesheet
+const shadowStyleSheets = new Map(); // ShadowRoot -> <style>
+
+const applyCssToShadowRoots = () => {
+    shadowStyleSheets.forEach((styleEl, root) => {
+        // forget shadow roots whose host has been removed from the page
+        if (!root.host?.isConnected) {
+            shadowStyleSheets.delete(root);
+            return;
+        }
+        styleEl.textContent = currentCss;
+    });
+};
+
+const addShadowRootStyle = (root) => {
+    let styleEl = shadowStyleSheets.get(root);
+    // already in place (it can get wiped if the component re-renders its shadow root)
+    if (styleEl?.parentNode === root) return;
+    if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.className = "hb-stylesheet";
+        shadowStyleSheets.set(root, styleEl);
+    }
+    styleEl.textContent = currentCss;
+    root.appendChild(styleEl);
+};
 
 const initStylesheets = ({ detail }) => {
     _settings = detail;
@@ -22,6 +50,8 @@ const setStyle = ({ detail: settings }) => {
     }
     if (!_settings.shouldDetect()) {
         hbStyleSheet.innerHTML = "";
+        currentCss = "";
+        applyCssToShadowRoots();
         return;
     }
     const shouldBlurImages = _settings.shouldBlurImages();
@@ -80,6 +110,8 @@ const setStyle = ({ detail: settings }) => {
 		100% { filter: blur(0px) ${_settings.isGray() ? "grayscale(0%)" : ""}; }
 	}
   `;
+    currentCss = hbStyleSheet.innerHTML;
+    applyCssToShadowRoots();
 };
 const applyBlurryStart = (node) => {
     if (_settings?.isBlurryStartMode()) {
@@ -98,4 +130,9 @@ const attachStyleListener = () => {
     listenToEvent("changeGray", setStyle);
 };
 
-export { attachStyleListener, applyBlurryStart, removeBlurryStart };
+export {
+    attachStyleListener,
+    applyBlurryStart,
+    removeBlurryStart,
+    addShadowRootStyle,
+};

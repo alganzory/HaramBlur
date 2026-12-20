@@ -1,6 +1,7 @@
 // observers.js
 // This module exports mutation observer and image processing logic.
 import {
+    collectShadowRoots,
     disableVideo,
     enableVideo,
     isImageTooSmall,
@@ -9,22 +10,45 @@ import {
     updateBGvideoStatus,
 } from "./helpers.js";
 
-import { applyBlurryStart } from "./style.js";
+import { addShadowRootStyle, applyBlurryStart } from "./style.js";
 import { processImage, processVideo } from "./processing2.js";
 import { STATUSES } from "../constants.js";
 let mutationObserver, _settings;
 let videosInProcess = [];
+// shadow roots whose existing content has already been scanned and styled
+const seenShadowRoots = new WeakSet();
+
+const OBSERVER_OPTIONS = {
+    childList: true,
+    characterData: false,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["src"],
+};
 
 const startObserving = () => {
     if (!mutationObserver) initMutationObserver();
 
-    mutationObserver?.observe(document, {
-        childList: true,
-        characterData: false,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["src"],
-    });
+    mutationObserver?.observe(document, OBSERVER_OPTIONS);
+    // (re)attach to shadow roots already on the page, since disconnect() drops them too
+    observeShadowRoots(document);
+};
+
+/**
+ * A MutationObserver on `document` doesn't see changes inside shadow roots,
+ * so every open shadow root under `node` is observed separately, gets the blur
+ * stylesheet, and has the media already inside it processed.
+ */
+const observeShadowRoots = (node) => {
+    for (const root of collectShadowRoots(node)) {
+        // observing the same target again just refreshes the options, so this is safe to repeat
+        mutationObserver?.observe(root, OBSERVER_OPTIONS);
+        if (seenShadowRoots.has(root)) continue;
+        seenShadowRoots.add(root);
+        processNode(root, (node) => {
+            observeNode(node, false);
+        });
+    }
 };
 
 const initMutationObserver = () => {
@@ -36,6 +60,7 @@ const initMutationObserver = () => {
                     processNode(node, (node) => {
                         observeNode(node, false);
                     });
+                    observeShadowRoots(node);
                 });
             } else if (mutation.type === "attributes") {
                 // if the src attribute of an image or video changes, process it
@@ -48,6 +73,13 @@ const initMutationObserver = () => {
 };
 
 const attachObserversListener = () => {
+    // fired by shadow-hook.js (MAIN world) when an element already in the page gets a shadow root
+    listenToEvent("hb-shadow-root-attached", (event) => {
+        if (!mutationObserver) return; // detection is off
+        // composedPath()[0] is the real host, even when it's nested inside another shadow root
+        observeShadowRoots(event.composedPath()[0]);
+    });
+
     listenToEvent("settingsLoaded", ({ detail: settings }) => {
         _settings = settings;
         if (!_settings.shouldDetect()) {
@@ -127,6 +159,10 @@ function observeNode(node, srcAttribute) {
     if (!conditions) {
         return;
     }
+
+    // page styles don't reach inside shadow roots, so the media's shadow root needs its own copy
+    const root = node.getRootNode();
+    if (root !== document && root.host) addShadowRootStyle(root);
 
     applyBlurryStart(node);
     node.dataset.HBstatus = STATUSES.OBSERVED;
