@@ -136,6 +136,11 @@ function observeNode(node, srcAttribute) {
         if (node.tagName === "IMG") processImage(node, STATUSES);
         else if (node.tagName === "VIDEO") {
             processVideo(node, STATUSES);
+            // drop videos that were removed from the page (e.g. infinite-scroll feeds),
+            // so they can be garbage collected
+            videosInProcess = videosInProcess.filter(
+                (video) => video.isConnected && video !== node
+            );
             videosInProcess.push(node);
             updateBGvideoStatus(videosInProcess);
         }
