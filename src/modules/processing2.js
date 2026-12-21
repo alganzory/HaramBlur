@@ -1,6 +1,7 @@
 import {
     calcResize,
     loadVideo,
+    canReadVideoFrames,
     getCanvas,
     emitEvent,
     requestIdleCB,
@@ -206,9 +207,8 @@ const processVideo = async (node) => {
                 willReadFrequently: true,
             });
         }
-        // set the width and height of the video
-        node.width = newWidth;
-        node.height = newHeight;
+        // note: the video element's own width/height must not be changed here (that used to
+        // shrink the site's player to the small detection size); only the canvas is resized
 
         if (canv.width !== newWidth || canv.height !== newHeight) {
             canv.width = newWidth;
@@ -217,12 +217,21 @@ const processVideo = async (node) => {
 
         removeBlurryStart(node);
 
+        if (!canReadVideoFrames(node, ctx)) {
+            // can't be analysed: don't run a detection loop that would fail on every frame
+            node.dataset.HBstatus = STATUSES.ERROR;
+            console.log("HB== video frames can't be read (no CORS)", node);
+            return;
+        }
+
         // start the video detection loop but don't block the main thread
         requestIdleCB(() => {
             videoDetectionLoop(node, { width: newWidth, height: newHeight });
         });
     } catch (e) {
         console.log("HB== processVideo error", e);
+        node.dataset.HBstatus = STATUSES.ERROR;
+        removeBlurryStart(node);
     }
 };
 
