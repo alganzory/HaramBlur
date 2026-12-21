@@ -37,18 +37,54 @@ const loadVideo = async (video) => {
     // TODO: check if video is too small resolve false
 
     return await new Promise((resolve, reject) => {
-        video.setAttribute("crossorigin", "anonymous");
+        // crossorigin is needed to read the video's frames, but only add it if the site didn't set it itself
+        const addedCrossOrigin = !video.hasAttribute("crossorigin");
+        if (addedCrossOrigin) video.setAttribute("crossorigin", "anonymous");
+
         if (video.readyState >= 3 && video.videoHeight) {
             resolve(true);
+            return;
         }
-        video.onloadeddata = () => {
-            video.videoHeight ? resolve(true) : reject();
+
+        // addEventListener instead of video.onloadeddata / video.onerror, which would
+        // overwrite the site's own handlers
+        const cleanup = () => {
+            video.removeEventListener("loadeddata", onLoadedData);
+            video.removeEventListener("error", onError);
         };
-        video.onerror = (e) => {
-            // console.error("Failed to load video", video);
-            reject("Failed to load video", video);
+        const onLoadedData = () => {
+            cleanup();
+            video.videoHeight ? resolve(true) : reject("Video has no frames");
         };
+        const onError = () => {
+            cleanup();
+            if (addedCrossOrigin) {
+                // The server doesn't allow cross-origin access, so the video failed only
+                // because of the crossorigin attribute we added. Restore it so the site
+                // keeps working; its frames can't be read, so it can't be analysed.
+                video.removeAttribute("crossorigin");
+                video.load();
+            }
+            reject("Failed to load video");
+        };
+        video.addEventListener("loadeddata", onLoadedData);
+        video.addEventListener("error", onError);
     });
+};
+
+/**
+ * Whether the video's frames can be read into a canvas. They can't when the video was
+ * loaded without CORS (e.g. it started loading before crossorigin was added), and then
+ * every frame sent for detection would fail.
+ */
+const canReadVideoFrames = (video, ctx) => {
+    try {
+        ctx.drawImage(video, 0, 0, 1, 1);
+        ctx.getImageData(0, 0, 1, 1);
+        return true;
+    } catch (e) {
+        return false;
+    }
 };
 
 const isImageTooSmall = (img) => {
@@ -242,6 +278,7 @@ const cancelIdleCB =
 export {
     loadImage,
     loadVideo,
+    canReadVideoFrames,
     calcResize,
     hasBeenProcessed,
     processNode,
