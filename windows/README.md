@@ -17,3 +17,9 @@ Run app\Blur.exe --test from the source tree for a three-frame display test. Thi
 القيم الأولية هي تمويه 50% مع تدرج رمادي وحساسية 100%، وتمويه وجوه النساء في الصور والفيديو. يطبق خيار اللون الثابت مستطيلاً أسود. يؤثر نطاق التمويه على الوجوه، أما كشف المحتوى الحساس فيطبق على الشاشة بأكملها. كل شاشة تُفحص بصورة منفصلة.
 
 عند اختيار نوع وسائط واحد يقدّر البرنامج الحركة بمقارنة اللقطات المتتالية، ويفحص أول لقطة من النوعين. قد يصنف التمرير كفيديو والفيديو المتوقف كصورة. التغطية الأولية سوداء وتستمر حتى أول نتيجة لكل شاشة عند بدء التشغيل فقط. إذا غطت الطبقة الشاشة استخدم Ctrl + Alt + B أو أعد فتح نافذة التطبيق من جوار الساعة.
+
+## Windows preview 0.2.0
+
+Faces are checked in overlapping screen regions to improve detection of small and side-facing faces. The blur follows the face more closely and holds its position during brief detection gaps. Media filtering uses recent motion when only images or only videos are selected.
+
+Enable **Start blurring when I sign in** to start in the notification area with your saved settings. This option is off by default. If you move the extracted folder, enable the option again from the new location.

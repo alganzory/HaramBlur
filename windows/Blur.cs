@@ -64,6 +64,21 @@ class Blur:Form {
     readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=16000000};
     readonly string root=Application.StartupPath;
     readonly bool test=Array.IndexOf(Environment.GetCommandLineArgs(),"--test")>=0;
+    readonly bool autoStart=Array.IndexOf(Environment.GetCommandLineArgs(),"--startup")>=0;
+    const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
+    const string RunValue="HaramBlurDesktop";
+    static string StartupCommand {get{return "\""+Application.ExecutablePath+"\" --startup";}}
+    static bool IsStartupEnabled(){
+        using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)){
+            return key!=null && String.Equals(key.GetValue(RunValue) as string,StartupCommand,StringComparison.OrdinalIgnoreCase);
+        }
+    }
+    static void SetStartupEnabled(bool enabled){
+        using(var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey)){
+            if(enabled)key.SetValue(RunValue,StartupCommand);
+            else if(IsStartupEnabled())key.DeleteValue(RunValue,false);
+        }
+    }
     Layer[] layers;
     Form sample;
     int passes;
@@ -84,6 +99,7 @@ class Blur:Form {
         FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
         BackColor=Color.FromArgb(16,25,31);
         web.Dock=DockStyle.Fill;Controls.Add(web);
+        if(autoStart)WindowState=FormWindowState.Minimized;
         Shown+=Init;
         Deactivate+=delegate{if(!test)TopMost=false;};
         Activated+=delegate{if(running&&!test)TopMost=true;};
@@ -101,7 +117,7 @@ class Blur:Form {
     }
     async void Init(object sender,EventArgs e){
         try{
-            using(var g=CreateGraphics())ClientSize=new Size((int)(464*g.DpiX/96),(int)(630*g.DpiY/96));
+            using(var g=CreateGraphics())ClientSize=new Size((int)(464*g.DpiX/96),(int)(680*g.DpiY/96));
             var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HaramBlurDesktop"),new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"));
             await web.EnsureCoreWebView2Async(env);
             var core=web.CoreWebView2;
@@ -121,6 +137,7 @@ class Blur:Form {
                 menu.Items.Add("تشغيل أو إيقاف",null,delegate{core.PostWebMessageAsString("toggle");});
                 menu.Items.Add("خروج",null,delegate{Close();});
                 tray.ContextMenuStrip=menu;
+                if(autoStart)Hide();
             }
             core.Navigate("https://blur.local/index.html");
         }catch(Exception ex){Fail(ex.Message);}
@@ -153,7 +170,16 @@ class Blur:Form {
                 return;
             }
             if(msg.StartsWith("error ")){Fail(msg);return;}
+            if(msg=="show-settings"){Restore();return;}
+            if(msg=="startup:on"||msg=="startup:off"){
+                try{SetStartupEnabled(msg=="startup:on");}
+                catch(Exception ex){MessageBox.Show(this,ex.Message,"Blur");}
+                web.CoreWebView2.PostWebMessageAsString(IsStartupEnabled()?"startup:on":"startup:off");
+                return;
+            }
             if(msg=="ready"){
+                web.CoreWebView2.PostWebMessageAsString(IsStartupEnabled()?"startup:on":"startup:off");
+                if(autoStart&&!test)web.CoreWebView2.PostWebMessageAsString("autostart");
                 if(test)msg="start";
                 else{if(!hotkey)web.CoreWebView2.PostWebMessageAsString("nokey");return;}
             }
