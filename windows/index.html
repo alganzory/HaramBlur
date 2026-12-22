@@ -1,0 +1,38 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-eval'">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#16191e;color:#f4f7fc;font:15px 'Segoe UI';padding:20px;user-select:none;accent-color:#489ef7}
+header,.row,footer,label{display:flex;align-items:center;gap:9px}.row,footer{justify-content:space-between}img{width:46px}h1{margin:0;font-size:22px}
+small,footer{color:#b4c0ce;font-size:13px}section{background:#21262d;border:1px solid #353e48;border-radius:15px;padding:3px 15px;margin:12px 0}
+.row{min-height:44px}.row+.row{border-top:1px solid #36404a}
+input,button,label{cursor:pointer}input[type=checkbox]{margin:0;width:18px;height:18px}input[type=range]{width:160px;direction:ltr}
+.group{display:flex;gap:6px}.group label{justify-content:center;min-width:78px;background:#323943;padding:6px 10px;border-radius:8px;border:1px solid transparent}
+.group input{position:absolute;opacity:0;width:1px}.group label:has(:checked){background:#173b60;border-color:#499ffd;color:#c7e5ff}
+.group label:focus-within{outline:1px solid white}
+.pair label{width:81px}.pair{display:flex;gap:4px}
+button{border:0;border-radius:11px;background:#55a8ff;color:#081d35;width:100%;font:700 16px 'Segoe UI';padding:11px}button:disabled{opacity:.5}
+footer{margin-top:10px}#status,output{color:#86c5ff}output,kbd{direction:ltr}output{min-width:45px;text-align:center}
+p{margin:6px 2px 12px;color:#b4c0ce;font-size:13px}#guard{width:34px;height:19px;appearance:none;background:#596473;border-radius:20px;padding:3px}#guard:checked{background:#298df1}#guard:before{content:'';display:block;width:13px;height:13px;border-radius:50%;background:white}#guard:checked:before{transform:translateX(-15px)}
+#language{margin-inline-start:auto;border:1px solid #465466;border-radius:8px;color:#f4f7fc;background:#252d37;padding:6px;font:14px "Segoe UI";cursor:pointer}
+html[dir=ltr] #guard:checked:before{transform:translateX(15px)}
+html[dir=ltr] small{font-size:12px}
+</style>
+<header><img src="hb-icon-128.png"><div><h1><span data-en="Screen Blur">تمويه الشاشة</span></h1><small><span data-en="Local processing · No screenshots saved">تحليل محلي دون حفظ اللقطات</span></small></div><select id="language" aria-label="Language / اللغة"><option value="ar">العربية</option><option value="en">English</option></select></header>
+<section>
+<div class="row"><div class="group"><label><input name="style" type="radio" id="blur" checked><span data-en="Blur">تمويه</span></label><label><input name="style" type="radio" id="solid"><span data-en="Solid">لون ثابت</span></label></div><label><input type="checkbox" id="gray" checked><span data-en="Grayscale">تدرّج رمادي</span></label></div>
+<label class="row"><span data-en="Blur strength">قوة التمويه</span><input id="strength" type="range" min="1" max="100" value="50"><output id="amount">50%</output></label>
+<div class="row"><span data-en="Blur mode">نطاق التمويه</span><div class="group"><label><input name="area" id="specific" type="radio" checked><span data-en="Face only">الوجه فقط</span></label><label><input name="area" id="whole" type="radio"><span data-en="Full screen">كل الشاشة</span></label></div></div>
+<label class="row"><span data-en="Strictness">الحساسية</span><input type="range" id="strict" value="100"><output id="percent">100%</output></label>
+</section>
+<section>
+<div class="row"><span data-en="Faces to blur">الوجوه</span><div class="pair"><label><input type="checkbox" id="female" checked><span data-en="Women">النساء</span></label><label><input type="checkbox" id="male"><span data-en="Men">الرجال</span></label></div></div>
+<div class="row"><span data-en="Media to blur">الوسائط</span><div class="pair"><label><input type="checkbox" id="images" checked><span data-en="Images">الصور</span></label><label><input type="checkbox" id="videos" checked><span data-en="Videos">الفيديو</span></label></div></div>
+<label class="row"><span data-en="Blur screen for sensitive content">تمويه الشاشة عند رصد محتوى حساس</span><input id="unsafe" type="checkbox"></label>
+<label class="row"><span data-en="Cover screen until the first scan finishes">تغطية الشاشة حتى اكتمال أول فحص</span><input type="checkbox" id="guard" checked></label>
+</section>
+<label class="row"><span data-en="Start blurring when I sign in">تشغيل التمويه عند تسجيل الدخول</span><input type="checkbox" id="startup" disabled></label>
+<p><span data-en="Motion-based media detection can make mistakes.">تمييز الصور والفيديو تقديري حسب الحركة. قد تخطئ نماذج الكشف.</span></p>
+<button id="toggle" disabled>بدء التمويه</button>
+<footer><span id="status">جارٍ تحميل النماذج…</span><kbd id="key">Ctrl + Alt + B</kbd></footer>
+<script src="human.js"></script><script type="module" src="engine.js"></script></html>
+
